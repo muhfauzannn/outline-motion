@@ -1,10 +1,10 @@
 # Outline Motion
 
-Outline Motion generates animated 24 × 24 outline SVG icons for Codex and Claude Code. SVGs carry their own CSS animation, work directly in an `<img>`, and show a still pose under reduced motion.
+Outline Motion generates animated 24 × 24 outline and filled SVG icons for Codex and Claude Code. Export either style or a matching pair. SVGs carry their own CSS animation, work directly in an `<img>`, and show a still pose under reduced motion.
 
 ![A ringing bell in terracotta](bell-ring.gif)
 
-[Download the sample SVG](bell-ring.svg)
+[Download the outline bell](bell-ring.svg) · [Download the filled bell](bell-ring-filled.svg)
 
 ## Use the skill
 
@@ -20,19 +20,20 @@ mkdir -p ~/.claude/skills
 cp -R skills/outline-motion ~/.claude/skills/
 ```
 
-In Codex, try `$outline-motion Make a terracotta ringing bell`. In Claude Code, try `/outline-motion Make a terracotta ringing bell`.
+In Codex, try `$outline-motion Make a ringing bell in outline and filled versions`. In Claude Code, try `/outline-motion Make a ringing bell in outline and filled versions`.
 
 The skill can apply a preset to one of 12 built-in icons or draw a new icon from your description. See [SKILL.md](skills/outline-motion/SKILL.md) for the custom geometry format.
 
 ## Use the generator
 
-Open [index.html](index.html) in a browser to search the library, import a simple 24 × 24 SVG, preview and scrub a preset, and copy or download the result. On macOS, run `open index.html` from the repository root. The studio runs locally without a server or build step.
+Open [index.html](index.html) in a browser and choose **Both** to preview the two variants side by side on the same timeline. Each variant can be copied or downloaded as a separate SVG. To compare your own artwork, import an outline SVG with its matching filled SVG. On macOS, run `open index.html` from the repository root. The studio runs locally without a server or build step.
 
 For terminal use, install Node.js 20 or newer. The CLI can create a new SVG on disk or print the markup to stdout.
 
 ```sh
 node skills/outline-motion/scripts/generate.cjs --list
 node skills/outline-motion/scripts/generate.cjs bell --motion ring --out my-bell.svg
+node skills/outline-motion/scripts/generate.cjs bell --motion ring --variant both --out-dir .
 ```
 
 ## Credits

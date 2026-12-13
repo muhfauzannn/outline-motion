@@ -51,6 +51,35 @@ const outlineMotion = (function () {
     ] },
   ];
 
+  // Solid silhouettes share the outline rig. Compound paths cut out interior details.
+  const filledIcons = {
+    bell: [
+      part(path('M12 3.5a7 7 0 0 1 7 7v2.3c0 1.6.5 2.7 1.4 3.6.6.6.2 1.6-.7 1.6H4.3c-.9 0-1.3-1-.7-1.6.9-.9 1.4-2 1.4-3.6v-2.3a7 7 0 0 1 7-7z')),
+      part(path('M9.5 19h5a2.5 2.5 0 0 1-5 0z'), [12, 17], true),
+    ],
+    heart: [part(path('M12 21 4.8 14.3C.4 10.2 2.8 4 7.7 4c1.7 0 3.2.8 4.3 2.1C13.1 4.8 14.6 4 16.3 4c4.9 0 7.3 6.2 2.9 10.3z'))],
+    lock: [
+      part(path('M7 12V8a5 5 0 0 1 10 0v4h-2V8a3 3 0 0 0-6 0v4z'), [8, 11], true),
+      part(path('M6 10.5h12a2 2 0 0 1 2 2V19a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-6.5a2 2 0 0 1 2-2zM12 13.5a1.4 1.4 0 0 0-.8 2.55v1.2a.8.8 0 0 0 1.6 0v-1.2a1.4 1.4 0 0 0-.8-2.55z')),
+    ],
+    send: [part(path('M3.5 9.5 19.7 3c.8-.3 1.6.4 1.3 1.2l-6.5 16.3c-.3.8-1.4.9-1.8.1l-2.8-6.5 6.7-6.7a.8.8 0 0 0-1.1-1.1l-6.7 6.7-5.3-1.8a.9.9 0 0 1 0-1.7z'))],
+    sparkles: [
+      part(path('M8.2 5.2a.8.8 0 0 1 1.6 0c.7 3.1 2 4.7 4.8 5.5a.8.8 0 0 1 0 1.6c-2.8.8-4.1 2.4-4.8 5.5a.8.8 0 0 1-1.6 0c-.7-3.1-2-4.7-4.8-5.5a.8.8 0 0 1 0-1.6c2.8-.8 4.1-2.4 4.8-5.5z'), [9, 11.5]),
+      part(path('M18 3.8q.7 2 2.7 2.7Q18.7 7.2 18 9.2q-.7-2-2.7-2.7 2-.7 2.7-2.7zM17.5 14.7q.6 1.7 2.3 2.3-1.7.6-2.3 2.3-.6-1.7-2.3-2.3 1.7-.6 2.3-2.3z'), [18, 11], true),
+    ],
+    coin: [part(path('M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 1 1 0-17zM11 9a1 1 0 1 1 2 0v6a1 1 0 1 1-2 0z'))],
+    bookmark: [part(path('M7 3h10a2 2 0 0 1 2 2v14a1 1 0 0 1-1.5.85L12 16.5l-5.5 3.35A1 1 0 0 1 5 19V5a2 2 0 0 1 2-2z'))],
+    message: [part(path('M7 4h10a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4h-5.7l-4.8 2.8A1 1 0 0 1 5 20v-2.5A4 4 0 0 1 3 14V8a4 4 0 0 1 4-4zm1 4.5a.8.8 0 1 0 0 1.6h8a.8.8 0 1 0 0-1.6zm0 3.4a.8.8 0 1 0 0 1.6h5a.8.8 0 1 0 0-1.6z'))],
+    pen: [
+      part(path('m4 15.2 8.8-8.8 4.8 4.8-8.8 8.8-4.1.9a.8.8 0 0 1-.9-.9zM14 5.2l1-1a3.4 3.4 0 0 1 4.8 4.8l-1 1z')),
+      part(rect(12, 19.2, 7.5, 1.6, .8)),
+    ],
+    search: [part(path('M10.5 4a6.5 6.5 0 0 1 5.3 10.3l4 4a1.1 1.1 0 0 1-1.5 1.5l-4-4A6.5 6.5 0 1 1 10.5 4zm0 2.3a4.2 4.2 0 1 0 0 8.4 4.2 4.2 0 0 0 0-8.4z'))],
+    cloud: [part(path('M6.7 18a4 4 0 0 1-.6-7.95 6 6 0 0 1 11.75 1.05A3.45 3.45 0 0 1 17.6 18z'))],
+    check: [part(path('M4.2 11.2a1.1 1.1 0 0 1 1.6 0l3.7 3.7 8.7-8.7a1.1 1.1 0 0 1 1.6 1.6l-9.5 9.5a1.1 1.1 0 0 1-1.6 0l-4.5-4.5a1.1 1.1 0 0 1 0-1.6z'))],
+  };
+  for (const icon of icons) icon.filledParts = filledIcons[icon.id];
+
   // Key poses and cubic Bézier handles adapted from the MIT-licensed fun-isometric
   // presets by Kelvin Adithya, https://skills.klvn.dev/fun-isometric.
   // The source uses 60 fps. Keep the timing and ease, and tune distances for 24 units.
@@ -108,18 +137,31 @@ const outlineMotion = (function () {
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
   })[char]);
   const number = (value) => Number(value.toFixed(5));
-  const geometry = (icon) => icon.parts.map(({ shape }) => shape).join('\n');
-  const svg = (icon, stroke, color, inside, decorative = false) => {
+  const geometry = (icon, variant = 'outline') => (variant === 'filled' ? icon.filledParts : icon.parts)
+    .map(({ shape }) => shape).join('\n');
+  const svg = (icon, stroke, color, inside, decorative = false, variant = 'outline') => {
     const access = decorative ? 'aria-hidden="true"' : `role="img" aria-label="${escape(icon.name)}"`;
     const title = decorative ? '' : `  <title>${escape(icon.name)}</title>\n`;
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round" ${access}>\n${title}${inside}\n</svg>`;
+    const paint = variant === 'filled' ? `fill="${color}" fill-rule="evenodd" stroke="none"`
+      : `fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round"`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" ${paint} ${access}>\n${title}${inside}\n</svg>`;
   };
 
-  function exportSvg(icon, preset, stroke, color) {
-    const motion = motions[preset];
-    if (!motion.frames) return svg(icon, stroke, color, geometry(icon));
+  function svgFilename(icon, preset, variant, labelOutline = false) {
+    const label = icon.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || icon.id;
+    const suffix = variant === 'filled' || labelOutline ? `-${variant}` : '';
+    return `${label}-${preset}${suffix}.svg`;
+  }
 
-    const prefix = `om-${icon.id}-${preset}`;
+  function exportSvg(icon, preset, stroke, color, variant = 'outline') {
+    const motion = motions[preset];
+    const filled = variant === 'filled';
+    const parts = filled ? icon.filledParts : icon.parts;
+    if (!parts?.length) throw new Error(`This icon needs ${variant} geometry.`);
+    const wrap = (inside) => svg(icon, stroke, color, inside, false, variant);
+    if (!motion.frames) return wrap(geometry(icon, variant));
+
+    const prefix = `om-${icon.id}-${preset}${filled ? '-filled' : ''}`;
     const duration = number(motion.frames / 60);
     const rules = [];
     const names = [];
@@ -157,26 +199,30 @@ const outlineMotion = (function () {
     let body;
     if (preset === 'draw') {
       let index = 0;
-      body = geometry(icon).replace(/<(path|circle|ellipse|line|rect|polygon|polyline)\b/g, (_, tag) => {
+      body = geometry(icon, variant).replace(/<(path|circle|ellipse|line|rect|polygon|polyline)\b/g, (_, tag) => {
         const slot = Math.min(index++, 5) * 5;
         const keys = [[0, 0], [28 + slot, 0, [.3, 0, .1, 1]], [43 + slot, 1],
           [77 + slot, 1, [.9, 0, .7, 1]], [92 + slot, 0], [motion.frames, 0]];
+        if (filled) {
+          const name = animate(keys, (value) => `clip-path: inset(0 ${value * 100}% 0 0) fill-box;`);
+          return `<${tag} class="${name}"`;
+        }
         const name = animate(keys, (value) => `stroke-dashoffset: ${value};`, 'stroke-dasharray: 1 1; ');
         return `<${tag} class="${name}" pathLength="1"`;
       });
     } else {
       const pivot = icon.pivot ?? [12, 12];
-      const hasDetail = icon.parts.some(({ follows }) => follows);
-      body = icon.parts.map((part) => part.follows && motion.detail
+      const hasDetail = parts.some(({ follows }) => follows);
+      body = parts.map((part) => part.follows && motion.detail
         ? rig(part.shape, motion.detail, part.pivot ?? pivot)
         : part.shape).join('\n');
       const tracks = motion.root.length || hasDetail ? motion.root : motion.detail;
       body = rig(body, tracks, pivot);
     }
     const reduced = `    @media (prefers-reduced-motion: reduce) {\n      ${names.map((name) => `.${name}`).join(', ')} { animation: none; stroke-dasharray: none; }\n    }`;
-    return svg(icon, stroke, color, `  <!-- Motion adapted from fun-isometric by Kelvin Adithya. -->\n  <style>\n${rules.join('\n')}\n${reduced}\n  </style>\n  ${body}`);
+    return wrap(`  <!-- Motion adapted from fun-isometric by Kelvin Adithya. -->\n  <style>\n${rules.join('\n')}\n${reduced}\n  </style>\n  ${body}`);
   }
-  return { icons, motions, part, path, escape, number, geometry, svg, exportSvg };
+  return { icons, motions, part, path, escape, number, geometry, svg, svgFilename, exportSvg };
 })();
 
 if (typeof module === 'object' && module.exports) module.exports = outlineMotion;

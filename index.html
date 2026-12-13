@@ -74,21 +74,24 @@
     background-size: 15px 15px; background-position: center;
   }
   .stage-size { position: absolute; bottom: 11px; right: 12px; }
-  .stage-icon { display: grid; place-items: center; }
+  .stage-icon { display: flex; justify-content: center; gap: clamp(16px, 4vw, 48px); width: 100%; }
   .stage-icon svg { width: 136px; height: 136px; }
+  .stage-icon figure { margin: 0; display: grid; justify-items: center; gap: 5px; }
+  .stage-icon figure svg { width: min(29vw, 126px); height: min(29vw, 126px); }
   .transport { display: flex; align-items: center; gap: 10px; padding: 10px 18px 12px; border-bottom: 1px solid var(--line); }
   .icon-button { display: grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); }
   .icon-button:hover { border-color: var(--muted); }
   .icon-button:disabled, input:disabled { cursor: default; opacity: .5; }
   input[type="range"] { flex: 1; min-width: 0; accent-color: var(--brand); }
   .transport output { flex: none; min-width: 87px; text-align: right; font-variant-numeric: tabular-nums; }
-  .controls { display: grid; grid-template-columns: 1.25fr .95fr 1fr; gap: 10px; padding: 14px 18px; }
+  .controls { display: grid; grid-template-columns: 1.1fr 1fr .75fr 1fr; gap: 10px; padding: 14px 18px; }
   .field { display: grid; gap: 5px; min-width: 0; align-content: start; font-size: 12px; font-weight: 650; }
   select { width: 100%; height: 36px; border: 1px solid var(--line); border-radius: 7px; padding: 0 6px; background: var(--panel); font-size: 13px; }
   .color { display: flex; align-items: center; gap: 5px; height: 36px; padding: 0 6px; border: 1px solid var(--line); border-radius: 7px; min-width: 0; }
   .color input { border: 0; background: none; padding: 0; width: 22px; height: 23px; cursor: pointer; flex: none; }
   .color span { overflow: hidden; text-overflow: ellipsis; }
   .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 18px 16px; }
+  .actions .button { white-space: normal; }
   .status { grid-column: 1/-1; min-height: 16px; margin: 0; font-size: 12px; color: var(--muted); }
   .credits { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 9px; margin: 17px 0 0; color: var(--muted); font-size: 12px; }
   a { color: inherit; text-underline-offset: 3px; }
@@ -96,6 +99,8 @@
   dialog::backdrop { background: #27252270; }
   dialog p { color: var(--muted); margin: 10px 0; }
   textarea { display: block; width: 100%; min-height: 145px; resize: vertical; padding: 10px; border: 1px solid var(--line); border-radius: 8px; font: 12px/1.5 var(--mono); }
+  details { margin-top: 12px; }
+  summary { margin-bottom: 5px; cursor: pointer; font-weight: 650; }
   .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 13px; }
   .error { color: var(--accent); margin: 9px 0 0; }
   .sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -117,6 +122,9 @@
     .tile span { font-size: 11px; }
     .stage { min-height: 190px; }
   }
+  @media (max-width: 420px) {
+    .controls { grid-template-columns: 1fr 1fr; }
+  }
 </style>
 </head>
 <body>
@@ -129,7 +137,7 @@
 <main class="wrap">
   <div class="intro">
     <h1>Icons in <em>motion.</em></h1>
-    <p>Pick an outline icon, give it a motion preset, and export an animated SVG.</p>
+    <p>Choose a motion preset and export an outline, a filled icon, or both.</p>
   </div>
   <div class="workspace">
     <section class="panel library" aria-labelledby="library-title">
@@ -160,12 +168,11 @@
       </div>
       <div class="controls">
         <label class="field">Motion<select id="motion"></select></label>
+        <label class="field">Variant<select id="variant"><option value="outline">Outline</option><option value="filled">Filled</option><option value="both">Both</option></select></label>
         <label class="field">Stroke<select id="stroke"><option value="1">1 px</option><option value="1.5">1.5 px</option><option value="2" selected>2 px</option><option value="2.5">2.5 px</option></select></label>
         <label class="field">Color<span class="color"><input id="color" type="color" value="#c94828"><span class="meta" id="hex">#c94828</span></span></label>
       </div>
       <div class="actions">
-        <button class="button" id="copy" type="button"><span data-glyph="copy"></span>Copy SVG</button>
-        <button class="button primary" id="download" type="button"><span data-glyph="download"></span>Download SVG</button>
         <p class="status" id="status" role="status"></p>
       </div>
     </section>
@@ -181,6 +188,11 @@
     <p id="import-help">Paste an outline SVG with a <code>0 0 24 24</code> viewBox. Geometry and group transforms are carried over. The studio applies the stroke, color, and animation.</p>
     <label class="sr" for="import-source">SVG markup</label>
     <textarea id="import-source" aria-describedby="import-help" placeholder='<svg viewBox="0 0 24 24">…</svg>' required></textarea>
+    <details>
+      <summary>Import a matching filled version</summary>
+      <label class="sr" for="import-filled">Filled SVG markup</label>
+      <textarea id="import-filled" placeholder='<svg viewBox="0 0 24 24">…</svg>'></textarea>
+    </details>
     <p class="error" id="import-error" role="alert" hidden></p>
     <div class="dialog-actions">
       <button class="button" id="cancel-import" type="button">Cancel</button>
@@ -205,12 +217,13 @@
     element.outerHTML = glyph(element.dataset.glyph);
   });
 
-  const { icons, motions, part, escape, number, geometry, svg, exportSvg } = outlineMotion;
+  const { icons, motions, part, escape, number, geometry, svg, svgFilename, exportSvg } = outlineMotion;
 
   const $ = (id) => document.getElementById(id);
   const preview = $('preview');
   const timeline = $('timeline');
   const motionSelect = $('motion');
+  const variantSelect = $('variant');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const query = new URLSearchParams(location.search);
   let selected = icons.find(({ id }) => id === query.get('icon')) ?? icons[0];
@@ -218,7 +231,8 @@
   let playing = false;
   let pendingFrame = 0;
   let duration = 0;
-  let markup = '';
+  let assets = [];
+  let renderedVariant;
 
   function refreshLibrary() {
     const term = $('search').value.trim().toLowerCase();
@@ -263,16 +277,46 @@
     updateTransport(time);
   }
 
+  function renderActions() {
+    const status = $('status');
+    status.parentElement.querySelectorAll('button').forEach(button => button.remove());
+    const single = assets.length === 1;
+    status.insertAdjacentHTML('beforebegin', assets.map(({ variant, label }) => {
+      const suffix = single ? 'SVG' : label.toLowerCase();
+      const id = single ? '' : `-${variant}`;
+      return `
+        <button class="button" id="copy${id}" type="button" data-action="copy" data-variant="${variant}">${glyph('copy')}Copy ${suffix}</button>
+        <button class="button primary" id="download${id}" type="button" data-action="download" data-variant="${variant}">${glyph('download')}Download ${suffix}</button>`;
+    }).join(''));
+  }
+
   function renderPreview({ autoplay = playing, time = Number(timeline.value) } = {}) {
     const preset = motionSelect.value;
     const stroke = $('stroke').value;
     const color = $('color').value;
+    const hasFilled = Boolean(selected.filledParts);
+    for (const option of variantSelect.options) option.disabled = option.value !== 'outline' && !hasFilled;
+    if (!hasFilled) variantSelect.value = 'outline';
+    const variant = variantSelect.value;
+    const compare = variant === 'both';
+    $('stroke').disabled = variant === 'filled';
     $('hex').textContent = color;
     $('selected-title').textContent = selected.name;
     $('status').textContent = '';
-    markup = exportSvg(selected, preset, stroke, color);
-    preview.innerHTML = markup;
-    animations = preview.firstElementChild.getAnimations({ subtree: true });
+    assets = (compare ? ['outline', 'filled'] : [variant]).map(style => ({
+      variant: style,
+      label: style === 'outline' ? 'Outline' : 'Filled',
+      markup: exportSvg(selected, preset, stroke, color, style),
+      filename: svgFilename(selected, preset, style, compare),
+    }));
+    preview.innerHTML = assets.map(({ label, markup }) => compare
+      ? `<figure>${markup}<figcaption class="meta">${label}</figcaption></figure>`
+      : markup).join('');
+    animations = [...preview.querySelectorAll('svg')].flatMap(icon => icon.getAnimations({ subtree: true }));
+    if (variant !== renderedVariant) {
+      renderActions();
+      renderedVariant = variant;
+    }
     duration = animations.length ? number(motions[preset].frames / 60) : 0;
     timeline.max = duration || 1;
     for (const id of ['play', 'replay', 'timeline']) $(id).disabled = !animations.length;
@@ -304,7 +348,7 @@
     rect: ['x', 'y', 'width', 'height', 'rx', 'ry'],
   };
 
-  function readOutlineSvg(source) {
+  function readIconSvg(source) {
     if (source.length > 60000) throw new Error('Use SVG markup under 60,000 characters.');
     const document = new DOMParser().parseFromString(source, 'image/svg+xml');
     const root = document.documentElement;
@@ -323,11 +367,12 @@
       if (!Object.hasOwn(supportedGeometry, tag) || (node.namespaceURI && node.namespaceURI !== svgNamespace)) {
         throw new Error(`The <${tag}> element is unsupported. Use paths, basic shapes, or groups.`);
       }
-      const attributes = [...supportedGeometry[tag], 'transform'].flatMap((name) => {
+      const attributes = [...supportedGeometry[tag], 'transform', 'fill-rule'].flatMap((name) => {
         const value = node.getAttribute(name);
         if (value === null) return [];
         let pattern = numeric;
         if (name === 'transform') pattern = transforms;
+        if (name === 'fill-rule') pattern = /^(?:evenodd|nonzero)$/;
         if (name === 'd') pattern = /^[MmZzLlHhVvCcSsQqTtAa\d.eE,\s+\-]+$/;
         if (!pattern.test(value)) throw new Error(`Check the ${name} attribute on <${tag}>.`);
         return [` ${name}="${value}"`];
@@ -338,20 +383,25 @@
       count++;
       return `<${tag}${attributes}/>`;
     }
-    const shape = Array.from(root.children, (node) => clean(node)).join('');
-    if (!count) throw new Error('The SVG needs at least one outline shape.');
-    return { id: `import-${crypto.randomUUID()}`, name: title, tags: 'custom imported', motion: 'hop', parts: [part(shape)] };
+    let shape = Array.from(root.children, (node) => clean(node)).join('');
+    const fillRule = root.getAttribute('fill-rule');
+    if (fillRule === 'evenodd' || fillRule === 'nonzero') shape = `<g fill-rule="${fillRule}">${shape}</g>`;
+    if (!count) throw new Error('The SVG needs at least one shape.');
+    return { title, shape };
   }
 
   motionSelect.innerHTML = Object.entries(motions).map(([id, { label }]) => `<option value="${id}">${label}</option>`).join('');
   const requestedMotion = query.get('motion');
   motionSelect.value = Object.hasOwn(motions, requestedMotion) ? requestedMotion : selected.motion;
+  const requestedVariant = query.get('variant');
+  if (['outline', 'filled', 'both'].includes(requestedVariant)) variantSelect.value = requestedVariant;
   $('search').addEventListener('input', refreshLibrary);
   $('library').addEventListener('click', (event) => {
     const button = event.target.closest('[data-icon]');
     if (button) selectIcon(icons.find(({ id }) => id === button.dataset.icon));
   });
   motionSelect.addEventListener('change', () => renderPreview({ autoplay: true, time: 0 }));
+  variantSelect.addEventListener('change', () => renderPreview());
   $('stroke').addEventListener('change', () => renderPreview());
   $('color').addEventListener('input', () => renderPreview());
   reducedMotion.addEventListener('change', () => renderPreview({ autoplay: !reducedMotion.matches, time: 0 }));
@@ -375,7 +425,13 @@
     event.preventDefault();
     let icon;
     try {
-      icon = readOutlineSvg($('import-source').value);
+      const outline = readIconSvg($('import-source').value);
+      const filledSource = $('import-filled').value.trim();
+      icon = { id: `import-${crypto.randomUUID()}`, name: outline.title, tags: 'custom imported', motion: 'hop', parts: [part(outline.shape)] };
+      if (filledSource) {
+        icon.filledParts = [part(readIconSvg(filledSource).shape)];
+        variantSelect.value = 'both';
+      }
     } catch (error) {
       $('import-error').textContent = error.message;
       $('import-error').hidden = false;
@@ -388,18 +444,18 @@
     dialog.close();
   });
 
-  $('download').addEventListener('click', () => {
+  function downloadSvg({ markup, filename }) {
     const blob = new Blob([markup], { type: 'image/svg+xml;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    const label = selected.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-    link.download = `${label || 'icon'}-${motionSelect.value}.svg`;
+    link.download = filename;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     $('status').textContent = 'SVG downloaded.';
-  });
-  $('copy').addEventListener('click', async () => {
+  }
+
+  async function copySvg({ markup }, button) {
     let copied = false;
     try {
       await navigator.clipboard.writeText(markup);
@@ -412,9 +468,17 @@
       fallback.select();
       copied = document.execCommand('copy');
       fallback.remove();
-      $('copy').focus();
+      button.focus();
     }
     $('status').textContent = copied ? 'SVG copied.' : 'Clipboard unavailable. Use Download SVG.';
+  }
+
+  $('status').parentElement.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-action]');
+    if (!button) return;
+    const asset = assets.find(({ variant }) => variant === button.dataset.variant);
+    if (button.dataset.action === 'download') downloadSvg(asset);
+    else copySvg(asset, button);
   });
 
   refreshLibrary();

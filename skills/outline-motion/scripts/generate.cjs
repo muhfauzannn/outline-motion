@@ -2,24 +2,27 @@
 'use strict';
 
 const { createHash } = require('node:crypto');
-const { readFileSync, writeFileSync } = require('node:fs');
+const { closeSync, openSync, readFileSync, unlinkSync, writeFileSync } = require('node:fs');
+const { join } = require('node:path');
 const { parseArgs } = require('node:util');
-const { icons, motions, part, path, exportSvg } = require('./renderer.js');
+const { icons, motions, part, path, svgFilename, exportSvg } = require('./renderer.js');
 
 const usage = `Outline Motion
 
 Usage:
   node generate.cjs --list
-  node generate.cjs <icon> [--motion <preset>] [--stroke <width>] [--color <color>] [--out <file.svg>]
-  node generate.cjs --spec <icon.json> [--motion <preset>] [--stroke <width>] [--color <color>] [--out <file.svg>]
+  node generate.cjs <icon> [options]
+  node generate.cjs --spec <icon.json> [options]
 
 Options:
   --list     Show the library and available presets
   --spec     Read a custom icon from JSON
   --motion   Override the icon's default motion
+  --variant  outline, filled, or both (default outline)
   --stroke   Outline width in SVG units (default 2)
   --color    Hex color or currentColor (default #c94828)
-  --out      Create a new file (default stdout)`;
+  --out      Create one new file (default stdout for a single variant)
+  --out-dir  Write both variants to an existing directory`;
 
 function readPivot(value) {
   if (value === undefined) return undefined;
@@ -29,16 +32,12 @@ function readPivot(value) {
   return value;
 }
 
-function readSpec(file) {
-  const source = readFileSync(file, 'utf8');
-  const spec = JSON.parse(source);
-  if (typeof spec?.name !== 'string' || !spec.name.trim() || spec.name.length > 80 || /[\x00-\x1f]/.test(spec.name)) {
-    throw new Error('The custom icon needs a name of 1–80 characters.');
+function readParts(entries, field) {
+  if (entries === undefined) return undefined;
+  if (!Array.isArray(entries) || !entries.length || entries.length > 32) {
+    throw new Error(`The ${field} field needs 1–32 parts.`);
   }
-  if (!Array.isArray(spec.parts) || !spec.parts.length || spec.parts.length > 32) {
-    throw new Error('The custom icon needs 1–32 parts.');
-  }
-  const parts = spec.parts.map((entry) => {
+  return entries.map((entry) => {
     if (typeof entry?.d !== 'string' || entry.d.length > 10000 || !/^\s*[Mm][MmZzLlHhVvCcSsQqTtAa\d.eE,\s+\-]+$/.test(entry.d)) {
       throw new Error('Every part needs SVG path data in its d field.');
     }
@@ -47,13 +46,40 @@ function readSpec(file) {
     }
     return part(path(entry.d), readPivot(entry.pivot), entry.follows);
   });
+}
+
+function readSpec(file) {
+  const source = readFileSync(file, 'utf8');
+  const spec = JSON.parse(source);
+  if (typeof spec?.name !== 'string' || !spec.name.trim() || spec.name.length > 80 || /[\x00-\x1f]/.test(spec.name)) {
+    throw new Error('The custom icon needs a name of 1–80 characters.');
+  }
   return {
     id: 'custom-' + createHash('sha256').update(source).digest('hex').slice(0, 12),
     name: spec.name.trim(),
     motion: spec.motion ?? 'hop',
     pivot: readPivot(spec.pivot),
-    parts,
+    parts: readParts(spec.parts, 'parts'),
+    filledParts: readParts(spec.filledParts, 'filledParts'),
   };
+}
+
+function writePair(files) {
+  const created = [];
+  try {
+    for (const { file, markup } of files) {
+      const handle = openSync(file, 'wx');
+      created.push(file);
+      try {
+        writeFileSync(handle, markup);
+      } finally {
+        closeSync(handle);
+      }
+    }
+  } catch (error) {
+    for (const file of created) unlinkSync(file);
+    throw error;
+  }
 }
 
 function main() {
@@ -64,9 +90,11 @@ function main() {
       list: { type: 'boolean' },
       spec: { type: 'string' },
       motion: { type: 'string' },
+      variant: { type: 'string', default: 'outline' },
       stroke: { type: 'string', default: '2' },
       color: { type: 'string', default: '#c94828' },
       out: { type: 'string' },
+      'out-dir': { type: 'string' },
     },
   });
   if (values.help || (process.argv.length === 2)) {
@@ -94,7 +122,22 @@ function main() {
   if (!/^(?:currentColor|#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}))$/.test(values.color)) {
     throw new Error('Choose #RGB, #RRGGBB, or currentColor.');
   }
-  const markup = exportSvg(icon, motion, stroke, values.color) + '\n';
+  const { variant, 'out-dir': outputDirectory } = values;
+  if (!['outline', 'filled', 'both'].includes(variant)) {
+    throw new Error('Choose outline, filled, or both for --variant.');
+  }
+  if (variant === 'both') {
+    if (!outputDirectory || values.out !== undefined) throw new Error('Use --out-dir with --variant both.');
+    const files = ['outline', 'filled'].map(style => ({
+      file: join(outputDirectory, svgFilename(icon, motion, style, true)),
+      markup: exportSvg(icon, motion, stroke, values.color, style) + '\n',
+    }));
+    writePair(files);
+    for (const { file } of files) console.log(file);
+    return;
+  }
+  if (outputDirectory !== undefined) throw new Error('Use --out to save a single variant.');
+  const markup = exportSvg(icon, motion, stroke, values.color, variant) + '\n';
   if (values.out) writeFileSync(values.out, markup, { flag: 'wx' });
   else process.stdout.write(markup);
 }

@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#c94828" fill-rule="evenodd" stroke="none" role="img" aria-label="Bell">
+  <title>Bell</title>
+  <!-- Motion adapted from fun-isometric by Kelvin Adithya. -->
+  <style>
+    .om-bell-ring-filled-0 { transform-box: view-box; transform-origin: 12px 17px; animation: om-bell-ring-filled-0 3.16667s linear infinite; }
+    @keyframes om-bell-ring-filled-0 {
+      0% { rotate: 0deg; }
+      3.15789% { rotate: 0deg; animation-timing-function: cubic-bezier(0.333,0,0.667,1); }
+      27.36842% { rotate: -11.6deg; animation-timing-function: cubic-bezier(0.333,0,0.667,1); }
+      40.52632% { rotate: -6.38deg; animation-timing-function: cubic-bezier(0.333,0,0.667,1); }
+      55.78947% { rotate: -11.02deg; animation-timing-function: cubic-bezier(0.333,0,0.667,1); }
+      68.42105% { rotate: 1.74deg; animation-timing-function: cubic-bezier(0.333,0,0.667,1); }
+      81.05263% { rotate: -2.9deg; animation-timing-function: cubic-bezier(0.333,0,0.667,1); }
+      96.31579% { rotate: 0deg; }
+      100% { rotate: 0deg; }
+    }
+    .om-bell-ring-filled-1 { transform-box: view-box; transform-origin: 12px 5px; animation: om-bell-ring-filled-1 3.16667s linear infinite; }
+    @keyframes om-bell-ring-filled-1 {
+      0% { rotate: 0deg; animation-timing-function: cubic-bezier(0.333,0,0.667,1); }
+      24.21053% { rotate: 17deg; animation-timing-function: cubic-bezier(0.333,0,0.667,1); }
+      37.36842% { rotate: 9.35deg; animation-timing-function: cubic-bezier(0.333,0,0.667,1); }
+      52.63158% { rotate: 16.15deg; animation-timing-function: cubic-bezier(0.333,0,0.667,1); }
+      65.26316% { rotate: -2.55deg; animation-timing-function: cubic-bezier(0.333,0,0.667,1); }
+      77.89474% { rotate: 4.25deg; animation-timing-function: cubic-bezier(0.333,0,0.667,1); }
+      93.15789% { rotate: 0deg; }
+      100% { rotate: 0deg; }
+    }
+    .om-bell-ring-filled-2 { transform-box: view-box; transform-origin: 12px 5px; animation: om-bell-ring-filled-2 3.16667s linear infinite; }
+    @keyframes om-bell-ring-filled-2 {
+      0% { translate: 0px 0px; }
+      24.21053% { translate: 0px 0px; animation-timing-function: cubic-bezier(0.2,0,0,1); }
+      37.36842% { translate: 0.8614px 0px; animation-timing-function: cubic-bezier(0.2,0,0.67,1); }
+      52.63158% { translate: 0px 0px; }
+      100% { translate: 0px 0px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .om-bell-ring-filled-0, .om-bell-ring-filled-1, .om-bell-ring-filled-2 { animation: none; stroke-dasharray: none; }
+    }
+  </style>
+  <g class="om-bell-ring-filled-2"><g class="om-bell-ring-filled-1"><path d="M12 3.5a7 7 0 0 1 7 7v2.3c0 1.6.5 2.7 1.4 3.6.6.6.2 1.6-.7 1.6H4.3c-.9 0-1.3-1-.7-1.6.9-.9 1.4-2 1.4-3.6v-2.3a7 7 0 0 1 7-7z"/>
+<g class="om-bell-ring-filled-0"><path d="M9.5 19h5a2.5 2.5 0 0 1-5 0z"/></g></g></g>
+</svg>
