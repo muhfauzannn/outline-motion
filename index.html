@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Outline Motion — Animated SVG icons</title>
+<style>
+  :root {
+    color-scheme: light;
+    --paper: #f8f7f3;
+    --panel: #fffefa;
+    --line: #dedbd2;
+    --ink: #272522;
+    --muted: #68645d;
+    --accent: #aa391d;
+    --brand: #c94828;
+    --wash: #fbece5;
+    --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    color: var(--ink);
+    background: var(--paper);
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button, select { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; }
+  .wrap { max-width: 1296px; margin: auto; padding-inline: 44px; }
+  header { border-bottom: 1px solid var(--line); }
+  .top { height: 70px; display: flex; align-items: center; justify-content: space-between; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 750; letter-spacing: -.025em; }
+  .mark { width: 30px; height: 30px; display: grid; place-items: center; color: #fff; background: var(--brand); border-radius: 8px; }
+  .glyph { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .button {
+    display: inline-flex; justify-content: center; align-items: center; gap: 8px;
+    min-height: 41px; padding: 8px 13px; border: 1px solid var(--line);
+    border-radius: 8px; background: var(--panel); font-weight: 650; white-space: nowrap;
+  }
+  .button:hover { border-color: var(--muted); }
+  .button.primary { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .button.primary:hover { background: #45403a; }
+  .button.small { min-height: 35px; font-size: 13px; }
+  main { padding-bottom: 44px; }
+  .intro { padding-block: 38px 29px; }
+  h1 { font-size: clamp(46px, 7vw, 83px); line-height: .99; letter-spacing: -.064em; margin: 0 0 15px; font-weight: 760; }
+  h1 em { font-family: Georgia, serif; font-weight: 400; color: var(--accent); letter-spacing: -.055em; }
+  .intro p { color: var(--muted); margin: 0; font-size: 16px; }
+  .workspace { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(390px, 1fr); gap: 18px; align-items: start; }
+  .panel { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); min-width: 0; }
+  .library { padding: 20px; }
+  .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 15px; }
+  h2 { margin: 0; font-size: 20px; line-height: 1.2; letter-spacing: -.045em; }
+  .meta { font: 11px/1.4 var(--mono); color: var(--muted); white-space: nowrap; }
+  .search { position: relative; display: block; margin: 0 0 14px; }
+  .search .glyph { position: absolute; left: 12px; top: 12px; color: var(--muted); pointer-events: none; }
+  .search input { width: 100%; min-height: 42px; padding: 8px 12px 8px 39px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
+  .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .tile {
+    display: grid; place-content: center; justify-items: center; gap: 10px; min-height: 101px; min-width: 0;
+    padding: 8px 3px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel);
+  }
+  .tile > svg { width: 32px; height: 32px; }
+  .tile span { font-size: 12px; font-weight: 550; overflow-wrap: anywhere; }
+  .tile:hover { border-color: var(--brand); }
+  .tile[aria-pressed="true"] { background: var(--wash); border-color: var(--brand); color: var(--accent); }
+  .empty { grid-column: 1/-1; color: var(--muted); padding: 18px 0; }
+  .editor { overflow: hidden; }
+  .editor .section-head { padding: 18px 20px 0; }
+  .stage {
+    position: relative; display: grid; place-items: center; min-height: 230px; margin: 0 13px;
+    border: 1px solid #ead9d0; border-radius: 9px; color: var(--brand);
+    background-color: #fbf1ea;
+    background-image: radial-gradient(circle, #dfc4b7 1px, transparent 1px);
+    background-size: 15px 15px; background-position: center;
+  }
+  .stage-size { position: absolute; bottom: 11px; right: 12px; }
+  .stage-icon { display: grid; place-items: center; }
+  .stage-icon svg { width: 136px; height: 136px; }
+  .transport { display: flex; align-items: center; gap: 10px; padding: 10px 18px 12px; border-bottom: 1px solid var(--line); }
+  .icon-button { display: grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); }
+  .icon-button:hover { border-color: var(--muted); }
+  .icon-button:disabled, input:disabled { cursor: default; opacity: .5; }
+  input[type="range"] { flex: 1; min-width: 0; accent-color: var(--brand); }
+  .transport output { flex: none; min-width: 87px; text-align: right; font-variant-numeric: tabular-nums; }
+  .controls { display: grid; grid-template-columns: 1.25fr .95fr 1fr; gap: 10px; padding: 14px 18px; }
+  .field { display: grid; gap: 5px; min-width: 0; align-content: start; font-size: 12px; font-weight: 650; }
+  select { width: 100%; height: 36px; border: 1px solid var(--line); border-radius: 7px; padding: 0 6px; background: var(--panel); font-size: 13px; }
+  .color { display: flex; align-items: center; gap: 5px; height: 36px; padding: 0 6px; border: 1px solid var(--line); border-radius: 7px; min-width: 0; }
+  .color input { border: 0; background: none; padding: 0; width: 22px; height: 23px; cursor: pointer; flex: none; }
+  .color span { overflow: hidden; text-overflow: ellipsis; }
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 18px 16px; }
+  .status { grid-column: 1/-1; min-height: 16px; margin: 0; font-size: 12px; color: var(--muted); }
+  .credits { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 9px; margin: 17px 0 0; color: var(--muted); font-size: 12px; }
+  a { color: inherit; text-underline-offset: 3px; }
+  dialog { width: min(515px, calc(100% - 32px)); border: 1px solid var(--line); border-radius: 14px; background: var(--panel); padding: 23px; }
+  dialog::backdrop { background: #27252270; }
+  dialog p { color: var(--muted); margin: 10px 0; }
+  textarea { display: block; width: 100%; min-height: 145px; resize: vertical; padding: 10px; border: 1px solid var(--line); border-radius: 8px; font: 12px/1.5 var(--mono); }
+  .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 13px; }
+  .error { color: var(--accent); margin: 9px 0 0; }
+  .sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (max-width: 900px) {
+    .wrap { padding-inline: 22px; }
+    .workspace { grid-template-columns: minmax(0, 1fr) minmax(360px, 1fr); gap: 12px; }
+    .library { padding: 14px; }
+    .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (max-width: 690px) {
+    .wrap { padding-inline: 14px; }
+    .top { height: 58px; }
+    .intro { padding-block: 25px 21px; }
+    .intro p { font-size: 14px; max-width: 35ch; }
+    .workspace { grid-template-columns: minmax(0, 1fr); }
+    .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .tile { min-height: 68px; gap: 6px; }
+    .tile > svg { width: 24px; height: 24px; }
+    .tile span { font-size: 11px; }
+    .stage { min-height: 190px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap top">
+    <div class="brand"><span class="mark"><span data-glyph="brand"></span></span>Outline Motion</div>
+    <button class="button small" id="open-import" type="button"><span data-glyph="upload"></span>Import SVG</button>
+  </div>
+</header>
+<main class="wrap">
+  <div class="intro">
+    <h1>Icons in <em>motion.</em></h1>
+    <p>Pick an outline icon, give it a motion preset, and export an animated SVG.</p>
+  </div>
+  <div class="workspace">
+    <section class="panel library" aria-labelledby="library-title">
+      <div class="section-head">
+        <h2 id="library-title">Icon library</h2>
+        <span class="meta" id="count"></span>
+      </div>
+      <label class="search">
+        <span class="sr">Search icons</span><span data-glyph="search"></span>
+        <input type="search" id="search" placeholder="Search icons…" autocomplete="off">
+      </label>
+      <div class="grid" id="library"></div>
+    </section>
+    <section class="panel editor" aria-labelledby="selected-title">
+      <div class="section-head">
+        <h2 id="selected-title">Bell</h2>
+        <span class="meta">LIVE PREVIEW</span>
+      </div>
+      <div class="stage">
+        <div class="stage-icon" id="preview"></div>
+        <span class="meta stage-size">24 × 24</span>
+      </div>
+      <div class="transport">
+        <button class="icon-button" id="play" type="button" aria-label="Pause motion"></button>
+        <button class="icon-button" id="replay" type="button" aria-label="Replay motion"><span data-glyph="replay"></span></button>
+        <input type="range" id="timeline" aria-label="Preview time" min="0" max="3" step=".01" value="0">
+        <output class="meta" id="time" aria-hidden="true"></output>
+      </div>
+      <div class="controls">
+        <label class="field">Motion<select id="motion"></select></label>
+        <label class="field">Stroke<select id="stroke"><option value="1">1 px</option><option value="1.5">1.5 px</option><option value="2" selected>2 px</option><option value="2.5">2.5 px</option></select></label>
+        <label class="field">Color<span class="color"><input id="color" type="color" value="#c94828"><span class="meta" id="hex">#c94828</span></span></label>
+      </div>
+      <div class="actions">
+        <button class="button" id="copy" type="button"><span data-glyph="copy"></span>Copy SVG</button>
+        <button class="button primary" id="download" type="button"><span data-glyph="download"></span>Download SVG</button>
+        <p class="status" id="status" role="status"></p>
+      </div>
+    </section>
+  </div>
+  <footer class="credits">
+    <span>SVG with embedded CSS · No runtime dependency</span>
+    <span><a href="https://lucide.dev/contribute/icons/design-principles">Lucide design conventions</a> · <a href="https://skills.klvn.dev/fun-isometric">Motion from fun-isometric</a></span>
+  </footer>
+</main>
+<dialog id="import-dialog">
+  <form id="import-form">
+    <h2>Import SVG</h2>
+    <p id="import-help">Paste an outline SVG with a <code>0 0 24 24</code> viewBox. Geometry and group transforms are carried over. The studio applies the stroke, color, and animation.</p>
+    <label class="sr" for="import-source">SVG markup</label>
+    <textarea id="import-source" aria-describedby="import-help" placeholder='<svg viewBox="0 0 24 24">…</svg>' required></textarea>
+    <p class="error" id="import-error" role="alert" hidden></p>
+    <div class="dialog-actions">
+      <button class="button" id="cancel-import" type="button">Cancel</button>
+      <button class="button primary" type="submit">Import icon</button>
+    </div>
+  </form>
+</dialog>
+<script src="skills/outline-motion/scripts/renderer.js"></script>
+<script>
+  const glyphs = {
+    brand: '<path d="M2 13h4l3-7 4 12 3-7h6"/>',
+    search: '<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/>',
+    upload: '<path d="M12 16V4m-4 4 4-4 4 4M5 15v5h14v-5"/>',
+    download: '<path d="M12 4v12m-4-4 4 4 4-4M5 17v3h14v-3"/>',
+    copy: '<rect x="8" y="8" width="11" height="12" rx="2"/><path d="M15 5V4H5v12h1"/>',
+    play: '<path d="m9 5 11 7-11 7z"/>',
+    pause: '<path d="M9 5v14m6-14v14"/>',
+    replay: '<path d="M5 11a7 7 0 1 1 2 6M5 5v6h6"/>',
+  };
+  const glyph = (name) => `<svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">${glyphs[name]}</svg>`;
+  document.querySelectorAll('[data-glyph]').forEach((element) => {
+    element.outerHTML = glyph(element.dataset.glyph);
+  });
+
+  const { icons, motions, part, escape, number, geometry, svg, exportSvg } = outlineMotion;
+
+  const $ = (id) => document.getElementById(id);
+  const preview = $('preview');
+  const timeline = $('timeline');
+  const motionSelect = $('motion');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const query = new URLSearchParams(location.search);
+  let selected = icons.find(({ id }) => id === query.get('icon')) ?? icons[0];
+  let animations = [];
+  let playing = false;
+  let pendingFrame = 0;
+  let duration = 0;
+  let markup = '';
+
+  function refreshLibrary() {
+    const term = $('search').value.trim().toLowerCase();
+    const matches = icons.filter(({ name, tags }) => `${name} ${tags}`.toLowerCase().includes(term));
+    $('count').textContent = `${matches.length} ${matches.length === 1 ? 'icon' : 'icons'}`;
+    $('library').innerHTML = matches.length ? matches.map((icon) => `
+      <button class="tile" type="button" data-icon="${icon.id}" aria-pressed="${icon === selected}">
+        ${svg(icon, 2, 'currentColor', geometry(icon), true)}
+        <span>${escape(icon.name)}</span>
+      </button>`).join('') : '<p class="empty">No matching icons.</p>';
+  }
+
+  function updateTransport(seconds) {
+    timeline.value = seconds;
+    $('time').textContent = `${seconds.toFixed(2)} / ${duration.toFixed(2)}s`;
+  }
+
+  function followClock() {
+    if (!playing) return;
+    const seconds = ((animations[0].currentTime ?? 0) / 1000) % duration;
+    updateTransport(seconds);
+    pendingFrame = requestAnimationFrame(followClock);
+  }
+
+  function setPlaying(next) {
+    playing = next && animations.length > 0;
+    cancelAnimationFrame(pendingFrame);
+    for (const animation of animations) {
+      if (playing) animation.play();
+      else animation.pause();
+    }
+    const button = $('play');
+    button.innerHTML = glyph(playing ? 'pause' : 'play');
+    button.setAttribute('aria-label', playing ? 'Pause motion' : 'Play motion');
+    if (playing) pendingFrame = requestAnimationFrame(followClock);
+  }
+
+  function seek(seconds) {
+    if (!animations.length) return;
+    const time = Math.min(duration, Math.max(0, seconds));
+    for (const animation of animations) animation.currentTime = time * 1000;
+    updateTransport(time);
+  }
+
+  function renderPreview({ autoplay = playing, time = Number(timeline.value) } = {}) {
+    const preset = motionSelect.value;
+    const stroke = $('stroke').value;
+    const color = $('color').value;
+    $('hex').textContent = color;
+    $('selected-title').textContent = selected.name;
+    $('status').textContent = '';
+    markup = exportSvg(selected, preset, stroke, color);
+    preview.innerHTML = markup;
+    animations = preview.firstElementChild.getAnimations({ subtree: true });
+    duration = animations.length ? number(motions[preset].frames / 60) : 0;
+    timeline.max = duration || 1;
+    for (const id of ['play', 'replay', 'timeline']) $(id).disabled = !animations.length;
+    updateTransport(0);
+    setPlaying(autoplay);
+    seek(time);
+  }
+
+  function selectIcon(icon) {
+    selected = icon;
+    motionSelect.value = selected.motion;
+    for (const button of $('library').querySelectorAll('[data-icon]')) {
+      button.setAttribute('aria-pressed', String(button.dataset.icon === selected.id));
+    }
+    renderPreview({ autoplay: true, time: 0 });
+  }
+
+  const numeric = /^[-+\d.eE,\s]+$/;
+  const transforms = /^(?:\s*(?:matrix|translate|scale|rotate|skewX|skewY)\s*\([-+\d.eE,\s]+\)\s*)+$/;
+  const svgNamespace = 'http://www.w3.org/2000/svg';
+  const supportedGeometry = {
+    g: [],
+    path: ['d'],
+    circle: ['cx', 'cy', 'r'],
+    ellipse: ['cx', 'cy', 'rx', 'ry'],
+    line: ['x1', 'y1', 'x2', 'y2'],
+    polyline: ['points'],
+    polygon: ['points'],
+    rect: ['x', 'y', 'width', 'height', 'rx', 'ry'],
+  };
+
+  function readOutlineSvg(source) {
+    if (source.length > 60000) throw new Error('Use SVG markup under 60,000 characters.');
+    const document = new DOMParser().parseFromString(source, 'image/svg+xml');
+    const root = document.documentElement;
+    if (document.doctype || root.localName !== 'svg' || document.querySelector('parsererror')) {
+      throw new Error('Paste a valid SVG document.');
+    }
+    const viewBox = root.getAttribute('viewBox')?.trim().split(/[\s,]+/).map(Number);
+    if (viewBox?.join(' ') !== '0 0 24 24') throw new Error('Set the viewBox to 0 0 24 24.');
+
+    const title = root.querySelector('title')?.textContent.trim().slice(0, 50) || 'Imported icon';
+    let count = 0;
+    function clean(node, depth = 0) {
+      const tag = node.localName;
+      if (depth > 20 || count > 160) throw new Error('Use a simpler outline SVG.');
+      if (['title', 'desc', 'metadata'].includes(tag)) return '';
+      if (!Object.hasOwn(supportedGeometry, tag) || (node.namespaceURI && node.namespaceURI !== svgNamespace)) {
+        throw new Error(`The <${tag}> element is unsupported. Use paths, basic shapes, or groups.`);
+      }
+      const attributes = [...supportedGeometry[tag], 'transform'].flatMap((name) => {
+        const value = node.getAttribute(name);
+        if (value === null) return [];
+        let pattern = numeric;
+        if (name === 'transform') pattern = transforms;
+        if (name === 'd') pattern = /^[MmZzLlHhVvCcSsQqTtAa\d.eE,\s+\-]+$/;
+        if (!pattern.test(value)) throw new Error(`Check the ${name} attribute on <${tag}>.`);
+        return [` ${name}="${value}"`];
+      }).join('');
+      if (tag === 'g') {
+        return `<g${attributes}>${Array.from(node.children, (child) => clean(child, depth + 1)).join('')}</g>`;
+      }
+      count++;
+      return `<${tag}${attributes}/>`;
+    }
+    const shape = Array.from(root.children, (node) => clean(node)).join('');
+    if (!count) throw new Error('The SVG needs at least one outline shape.');
+    return { id: `import-${crypto.randomUUID()}`, name: title, tags: 'custom imported', motion: 'hop', parts: [part(shape)] };
+  }
+
+  motionSelect.innerHTML = Object.entries(motions).map(([id, { label }]) => `<option value="${id}">${label}</option>`).join('');
+  const requestedMotion = query.get('motion');
+  motionSelect.value = Object.hasOwn(motions, requestedMotion) ? requestedMotion : selected.motion;
+  $('search').addEventListener('input', refreshLibrary);
+  $('library').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-icon]');
+    if (button) selectIcon(icons.find(({ id }) => id === button.dataset.icon));
+  });
+  motionSelect.addEventListener('change', () => renderPreview({ autoplay: true, time: 0 }));
+  $('stroke').addEventListener('change', () => renderPreview());
+  $('color').addEventListener('input', () => renderPreview());
+  reducedMotion.addEventListener('change', () => renderPreview({ autoplay: !reducedMotion.matches, time: 0 }));
+  $('play').addEventListener('click', () => setPlaying(!playing));
+  $('replay').addEventListener('click', () => {
+    seek(0);
+    setPlaying(true);
+  });
+  timeline.addEventListener('input', () => {
+    setPlaying(false);
+    seek(Number(timeline.value));
+  });
+
+  const dialog = $('import-dialog');
+  $('open-import').addEventListener('click', () => {
+    $('import-error').hidden = true;
+    dialog.showModal();
+  });
+  $('cancel-import').addEventListener('click', () => dialog.close());
+  $('import-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    let icon;
+    try {
+      icon = readOutlineSvg($('import-source').value);
+    } catch (error) {
+      $('import-error').textContent = error.message;
+      $('import-error').hidden = false;
+      return;
+    }
+    icons.unshift(icon);
+    $('search').value = '';
+    refreshLibrary();
+    selectIcon(icon);
+    dialog.close();
+  });
+
+  $('download').addEventListener('click', () => {
+    const blob = new Blob([markup], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    const label = selected.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    link.download = `${label || 'icon'}-${motionSelect.value}.svg`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    $('status').textContent = 'SVG downloaded.';
+  });
+  $('copy').addEventListener('click', async () => {
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(markup);
+      copied = true;
+    } catch {
+      const fallback = document.createElement('textarea');
+      fallback.className = 'sr';
+      fallback.value = markup;
+      document.body.append(fallback);
+      fallback.select();
+      copied = document.execCommand('copy');
+      fallback.remove();
+      $('copy').focus();
+    }
+    $('status').textContent = copied ? 'SVG copied.' : 'Clipboard unavailable. Use Download SVG.';
+  });
+
+  refreshLibrary();
+  const requestedTime = query.has('t') ? Number(query.get('t')) : NaN;
+  renderPreview({ autoplay: !Number.isFinite(requestedTime), time: Number.isFinite(requestedTime) ? requestedTime : 0 });
+  window.__ready = true;
+</script>
+</body>
+</html>
