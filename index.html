@@ -207,6 +207,7 @@
     </div>
   </form>
 </dialog>
+<script src="skills/outline-motion/scripts/icon-motion.js"></script>
 <script src="skills/outline-motion/scripts/renderer.js"></script>
 <script>
   const glyphs = {
@@ -224,7 +225,7 @@
     element.outerHTML = glyph(element.dataset.glyph);
   });
 
-  const { icons, motions, triggers, part, escape, number, geometry, svg, svgFilename, exportSvg, bindClick } = outlineMotion;
+  const { icons, motions, triggers, part, escape, number, geometry, svg, svgFilename, exportSvg, bindTrigger } = outlineMotion;
 
   const $ = (id) => document.getElementById(id);
   const preview = $('preview');
@@ -236,6 +237,7 @@
   const query = new URLSearchParams(location.search);
   let selected = icons.find(({ id }) => id === query.get('icon')) ?? icons[0];
   let animations = [];
+  let nativeClocks = [];
   let playing = false;
   let pendingFrame = 0;
   let duration = 0;
@@ -260,17 +262,22 @@
 
   function followClock() {
     if (!playing) return;
-    const seconds = ((animations[0].currentTime ?? 0) / 1000) % duration;
+    const clock = nativeClocks[0]?.getCurrentTime() ?? (animations[0].currentTime ?? 0) / 1000;
+    const seconds = clock % duration;
     updateTransport(seconds);
     pendingFrame = requestAnimationFrame(followClock);
   }
 
   function setPlaying(next) {
-    playing = next && animations.length > 0;
+    playing = next && (nativeClocks.length > 0 || animations.length > 0);
     cancelAnimationFrame(pendingFrame);
     for (const animation of animations) {
       if (playing) animation.play();
       else animation.pause();
+    }
+    for (const clock of nativeClocks) {
+      if (playing) clock.unpauseAnimations();
+      else clock.pauseAnimations();
     }
     const button = $('play');
     button.innerHTML = glyph(playing ? 'pause' : 'play');
@@ -279,9 +286,10 @@
   }
 
   function seek(seconds) {
-    if (!animations.length) return;
+    if (!duration) return;
     const time = Math.min(duration, Math.max(0, seconds));
     for (const animation of animations) animation.currentTime = time * 1000;
+    for (const clock of nativeClocks) clock.setCurrentTime(time);
     updateTransport(time);
   }
 
@@ -299,6 +307,9 @@
   }
 
   function renderPreview({ autoplay = playing, time = Number(timeline.value) } = {}) {
+    const iconMotionOption = motionSelect.querySelector('[value="icon"]');
+    iconMotionOption.disabled = selected.motion !== 'icon';
+    if (iconMotionOption.disabled && motionSelect.value === 'icon') motionSelect.value = selected.motion;
     const preset = motionSelect.value;
     triggerSelect.disabled = preset === 'static';
     const trigger = triggerSelect.disabled ? 'loop' : triggerSelect.value;
@@ -323,8 +334,10 @@
       ? `<figure>${markup}<figcaption class="meta">${label}</figcaption></figure>`
       : markup).join('');
     const previewIcons = [...preview.querySelectorAll('svg')];
-    if (trigger === 'click') previewIcons.forEach(bindClick);
-    animations = trigger === 'loop' ? previewIcons.flatMap(icon => icon.getAnimations({ subtree: true })) : [];
+    if (trigger === 'click' || (trigger === 'hover' && preset === 'icon')) previewIcons.forEach(bindTrigger);
+    animations = trigger === 'loop' && preset !== 'icon'
+      ? previewIcons.flatMap(icon => icon.getAnimations({ subtree: true })) : [];
+    nativeClocks = trigger === 'loop' && preset === 'icon' && !reducedMotion.matches ? previewIcons : [];
     $('transport').hidden = trigger !== 'loop';
     const hint = $('preview-hint');
     hint.hidden = trigger === 'loop';
@@ -337,9 +350,9 @@
       renderActions();
       renderedVariant = variant;
     }
-    duration = animations.length ? number(motions[preset].frames / 60) : 0;
+    duration = animations.length || nativeClocks.length ? number(motions[preset].frames / 60) : 0;
     timeline.max = duration || 1;
-    for (const id of ['play', 'replay', 'timeline']) $(id).disabled = !animations.length;
+    for (const id of ['play', 'replay', 'timeline']) $(id).disabled = !duration;
     updateTransport(0);
     setPlaying(autoplay);
     seek(time);
@@ -450,7 +463,7 @@
     try {
       const outline = readIconSvg($('import-source').value);
       const filledSource = $('import-filled').value.trim();
-      icon = { id: `import-${crypto.randomUUID()}`, name: outline.title, tags: 'custom imported', motion: 'hop', parts: [part(outline.shape)] };
+      icon = { id: `import-${crypto.randomUUID()}`, name: outline.title, tags: 'custom imported', motion: 'draw', parts: [part(outline.shape)] };
       if (filledSource) {
         icon.filledParts = [part(readIconSvg(filledSource).shape)];
         variantSelect.value = 'both';

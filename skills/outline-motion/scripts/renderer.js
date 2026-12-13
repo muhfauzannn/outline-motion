@@ -1,4 +1,4 @@
-const outlineMotion = (function () {
+const outlineMotion = (function (iconScenes) {
   'use strict';
 
   const path = (d) => `<path d="${d}"/>`;
@@ -78,7 +78,10 @@ const outlineMotion = (function () {
     cloud: [part(path('M6.7 18a4 4 0 0 1-.6-7.95 6 6 0 0 1 11.75 1.05A3.45 3.45 0 0 1 17.6 18z'))],
     check: [part(path('M4.2 11.2a1.1 1.1 0 0 1 1.6 0l3.7 3.7 8.7-8.7a1.1 1.1 0 0 1 1.6 1.6l-9.5 9.5a1.1 1.1 0 0 1-1.6 0l-4.5-4.5a1.1 1.1 0 0 1 0-1.6z'))],
   };
-  for (const icon of icons) icon.filledParts = filledIcons[icon.id];
+  for (const icon of icons) {
+    icon.filledParts = filledIcons[icon.id];
+    icon.motion = 'icon';
+  }
 
   // Key poses and cubic Bézier handles adapted from the MIT-licensed fun-isometric
   // presets by Kelvin Adithya, https://skills.klvn.dev/fun-isometric.
@@ -102,6 +105,7 @@ const outlineMotion = (function () {
   const travel = (keys, amount, delay = 0) => ({ property: 'translate', keys, amount, delay });
 
   const motions = {
+    icon: { label: 'Icon animation', frames: 156 },
     ring: { label: 'Ring', frames: 190,
       root: [turn(jiggle, .85), travel([[46, [0, 0], soft], [71, [11.8, 0], [.2, 0, .67, 1]], [100, [0, 0]]], .073)],
       detail: [turn(jiggle, -.58, 6)] },
@@ -156,14 +160,40 @@ const outlineMotion = (function () {
     return `${label}-${preset}${suffix}${activation}.svg`;
   }
 
-  function bindClick(svg) {
+  function bindTrigger(svg) {
     if (svg.hasAttribute('data-outline-motion-bound')) return;
     svg.setAttribute('data-outline-motion-bound', '');
+    const native = [...svg.querySelectorAll('animate')];
+    const reduced = svg.ownerDocument.defaultView.matchMedia('(prefers-reduced-motion: reduce)');
     function replay() {
+      if (reduced.matches) return;
+      if (native.length) {
+        for (const animation of native) animation.beginElement();
+        return;
+      }
       for (const animation of svg.getAnimations({ subtree: true })) {
         animation.currentTime = 0;
         animation.play();
       }
+    }
+    if (svg.getAttribute('data-outline-motion') === 'hover') {
+      let hovered = false;
+      let focused = false;
+      function update() {
+        const active = hovered || focused;
+        if (active === svg.hasAttribute('data-outline-motion-active')) return;
+        svg.toggleAttribute('data-outline-motion-active', active);
+        if (active) replay();
+        else for (const animation of native) animation.endElement();
+      }
+      svg.addEventListener('pointerenter', (event) => {
+        hovered = event.pointerType !== 'touch';
+        update();
+      });
+      svg.addEventListener('pointerleave', () => { hovered = false; update(); });
+      svg.addEventListener('focus', () => { focused = svg.matches(':focus-visible'); update(); });
+      svg.addEventListener('blur', () => { focused = false; update(); });
+      return;
     }
     svg.addEventListener('click', replay);
     svg.addEventListener('keydown', (event) => {
@@ -175,12 +205,77 @@ const outlineMotion = (function () {
 
   const triggers = ['loop', 'hover', 'click'];
 
+  function triggerScript() {
+    return `\n  <script><![CDATA[(function () {\n    ${bindTrigger.toString()}\n    document.querySelectorAll('svg[data-outline-motion="click"], svg[data-outline-motion="hover"]').forEach((svg) => {
+      if (svg.getAttribute('data-outline-motion') === 'click' || svg.querySelector('animate')) bindTrigger(svg);
+    });\n  })();]]></script>`;
+  }
+
+  function interactiveRules(trigger) {
+    if (trigger === 'loop') return '';
+    const selector = `svg[data-outline-motion="${trigger}"]`;
+    const cursor = trigger === 'click' ? `\n    ${selector} { cursor: pointer; }` : '';
+    return `\n    ${selector}:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }${cursor}`;
+  }
+
+  function authoredSvg(icon, parts, variant, trigger, stroke, color) {
+    const scene = iconScenes[icon.id]?.(variant === 'filled') ?? parts;
+    if (!scene.some(part => part.poses?.length)) {
+      throw new Error(`Icon animation for the ${variant} variant needs at least one path with poses.`);
+    }
+    const duration = motions.icon.frames / 60;
+    const run = trigger === 'loop' ? 'begin="0s" repeatCount="indefinite"' : 'begin="indefinite"';
+    const prefix = `om-${icon.id}-${variant}-${trigger}-scene`;
+
+    function animateAttribute(name, start, keys) {
+      if (!keys?.length) return '';
+      const timeline = [...keys];
+      if (timeline[0][0] > 0) timeline.unshift([0, start]);
+      if (timeline.at(-1)[0] < 100) timeline.push([100, start]);
+      const times = timeline.map(([time]) => number(time / 100)).join(';');
+      const values = timeline.map(([, value]) => value).join(';');
+      const splines = timeline.slice(1).map(() => '0.333 0 0.667 1').join(';');
+      return `<animate attributeName="${name}" dur="${duration}s" ${run} calcMode="spline" keyTimes="${times}" keySplines="${splines}" values="${values}"/>`;
+    }
+
+    function draw(part, animate) {
+      const opacity = part.opacity ? (part.opacity[0][0] === 0 ? part.opacity[0][1] : 0) : 1;
+      if (!animate && opacity === 0) return '';
+      let paint = '';
+      if (part.stroke === 0) paint = ` fill="${color}" stroke="none"`;
+      else if (part.stroke) {
+        paint = ` fill="none" stroke="${color}" stroke-width="${part.stroke}" stroke-linecap="round" stroke-linejoin="round"`;
+      }
+      const tracks = animate ? animateAttribute('d', part.d, part.poses) + animateAttribute('opacity', opacity, part.opacity) : '';
+      const visibility = opacity === 1 ? '' : ` opacity="${opacity}"`;
+      return `<path d="${part.d}"${paint}${visibility}>${tracks}</path>`;
+    }
+
+    const moving = scene.map(part => draw(part, true)).join('\n    ');
+    const rest = scene.map(part => draw(part, false)).filter(Boolean).join('\n    ');
+    const script = trigger === 'loop' ? '' : triggerScript();
+    return svg(icon, stroke, color, `  <style>
+    .${prefix}-still { display: none; }${interactiveRules(trigger)}
+    @media (prefers-reduced-motion: reduce) {
+      .${prefix}-moving { display: none; }
+      .${prefix}-still { display: inline; }
+    }
+  </style>
+  <g class="${prefix}-moving">
+    ${moving}
+  </g>
+  <g class="${prefix}-still" aria-hidden="true">
+    ${rest}
+  </g>${script}`, false, variant, trigger);
+  }
+
   function exportSvg(icon, preset, stroke, color, variant = 'outline', trigger = 'loop') {
     const motion = motions[preset];
     const filled = variant === 'filled';
     const parts = filled ? icon.filledParts : icon.parts;
     if (!parts?.length) throw new Error(`This icon needs ${variant} geometry.`);
     if (!motion.frames) return svg(icon, stroke, color, geometry(icon, variant), false, variant);
+    if (preset === 'icon') return authoredSvg(icon, parts, variant, trigger, stroke, color);
     const wrap = (inside) => svg(icon, stroke, color, inside, false, variant, trigger);
 
     const triggerSuffix = trigger === 'loop' ? '' : `-${trigger}`;
@@ -251,17 +346,12 @@ const outlineMotion = (function () {
       const tracks = motion.root.length || hasDetail ? motion.root : motion.detail;
       body = rig(body, tracks, pivot);
     }
-    if (trigger !== 'loop') {
-      rules.push(`    svg[data-outline-motion="${trigger}"]:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }`);
-    }
-    if (trigger === 'click') rules.push('    svg[data-outline-motion="click"] { cursor: pointer; }');
+    if (trigger !== 'loop') rules.push(interactiveRules(trigger).trimEnd());
     const reduced = `    @media (prefers-reduced-motion: reduce) {\n      ${names.map((name) => `.${name}`).join(', ')} { animation: none; stroke-dasharray: none; }\n    }`;
-    const script = trigger === 'click'
-      ? `\n  <script>(function () {\n    ${bindClick.toString()}\n    document.querySelectorAll('svg[data-outline-motion="click"]').forEach(bindClick);\n  })();</script>`
-      : '';
+    const script = trigger === 'click' ? triggerScript() : '';
     return wrap(`  <!-- Motion adapted from fun-isometric by Kelvin Adithya. -->\n  <style>\n${rules.join('\n')}\n${reduced}\n  </style>\n  ${body}${script}`);
   }
-  return { icons, motions, triggers, part, path, escape, number, geometry, svg, svgFilename, exportSvg, bindClick };
-})();
+  return { icons, motions, triggers, part, path, escape, number, geometry, svg, svgFilename, exportSvg, bindTrigger };
+})(typeof module === 'object' && module.exports ? require('./icon-motion.js') : iconMotion);
 
 if (typeof module === 'object' && module.exports) module.exports = outlineMotion;

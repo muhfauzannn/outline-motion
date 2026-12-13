@@ -2,9 +2,9 @@
 
 Outline Motion generates animated 24 × 24 outline and filled SVG icons for Codex and Claude Code. Export either style or a matching pair, with autoplay, hover, or click. Every export shows a still pose under reduced motion.
 
-![A ringing bell in terracotta](bell-ring.gif)
+Built-in icons have their own path animation. The lock opens its shackle, the pen lays down a stroke, and the cloud releases rain. The shared motion presets remain available in the studio.
 
-[Download the static bell SVG](bell-static.svg) · [Download the looping outline bell SVG](bell-ring.svg) · [Download the looping filled bell SVG](bell-ring-filled.svg)
+[Opening lock SVG](examples/lock-opening.svg) · [Writing pen SVG](examples/pen-writing.svg) · [Rain cloud SVG](examples/rain-cloud.svg) · [Static bell SVG](bell-static.svg)
 
 ## Use the skill
 
@@ -28,13 +28,13 @@ The skill can apply a preset to one of 12 built-in icons or draw a new icon from
 
 Open [index.html](index.html) in a browser and choose **Both** to compare the two variants. Use **Play on** to select a trigger, then try it in the preview. Each variant can be copied or downloaded as a separate SVG. To compare your own artwork, import an outline SVG with its matching filled SVG. On macOS, run `open index.html` from the repository root. The studio runs locally without a server or build step.
 
-For terminal use, install Node.js 20 or newer. The CLI can create a new SVG on disk or print the markup to stdout. Static and animated modes both export vector SVG. The GIF shown above is a README preview.
+For terminal use, install Node.js 20 or newer. The CLI can create a new SVG on disk or print the markup to stdout. Static and animated modes both export vector SVG.
 
 ```sh
 node skills/outline-motion/scripts/generate.cjs --list
 node skills/outline-motion/scripts/generate.cjs bell --motion static --out my-still-bell.svg
-node skills/outline-motion/scripts/generate.cjs bell --motion ring --out my-bell.svg
-node skills/outline-motion/scripts/generate.cjs bell --motion ring --variant both --trigger hover --out-dir .
+node skills/outline-motion/scripts/generate.cjs cloud --out my-rain-cloud.svg
+node skills/outline-motion/scripts/generate.cjs lock --variant both --trigger hover --out-dir .
 ```
 
 ## Embed an SVG
@@ -43,7 +43,7 @@ node skills/outline-motion/scripts/generate.cjs bell --motion ring --variant bot
 - **Hover or focus** plays once on hover or visible keyboard focus. It resets when the interaction ends.
 - **Click or tap** plays once per activation. The icon also responds to Enter and Space.
 
-Open interactive exports directly in a browser, paste them as inline SVG markup, or embed them as documents with `<object type="image/svg+xml">`. The click export includes a script that needs to run. An SVG loaded through `<img>` shows the resting pose for hover and click exports. [SVG image and document behavior](https://developer.mozilla.org/en-US/docs/Web/SVG/Guides/Scripting)
+Open interactive exports directly in a browser, paste them as inline SVG markup, or embed them as documents with `<object type="image/svg+xml">`. Interactive path animations and click exports include a script that needs to run. An SVG loaded through `<img>` shows the resting pose for hover and click exports. [SVG image and document behavior](https://developer.mozilla.org/en-US/docs/Web/SVG/Guides/Scripting)
 
 ## Credits
 

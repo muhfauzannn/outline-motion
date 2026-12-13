@@ -33,19 +33,69 @@ function readPivot(value) {
   return value;
 }
 
+const pathData = /^\s*[Mm][MmZzLlHhVvCcSsQqTtAa\d.eE,\s+\-]+$/;
+const pathPattern = /[MmZzLlHhVvCcSsQqTtAa]|[+-]?(?:\d*\.\d+|\d+\.?)(?:[eE][+-]?\d+)?/g;
+const pathLayout = d => d.match(pathPattern)?.map(token => Number.isFinite(Number(token)) ? '#' : token).join('');
+
+function readPoses(poses, d) {
+  if (poses === undefined) return undefined;
+  if (!Array.isArray(poses) || poses.length === 0 || poses.length > 20) {
+    throw new Error('Use 1–20 poses for each animated path.');
+  }
+  let previous = 0;
+  for (const key of poses) {
+    if (!Array.isArray(key) || key.length !== 2) throw new Error('Each pose must be a [percent, path] pair.');
+    const [time, shape] = key;
+    if (!Number.isInteger(time) || time <= previous || time >= 100) {
+      throw new Error('Pose times must be increasing whole percentages from 1 to 99.');
+    }
+    if (typeof shape !== 'string' || shape.length > 10000 || !pathData.test(shape) || pathLayout(shape) !== pathLayout(d)) {
+      throw new Error('Every pose needs the same path commands and coordinate counts as its rest path.');
+    }
+    previous = time;
+  }
+  return poses;
+}
+
+function readOpacity(keys) {
+  if (keys === undefined) return undefined;
+  if (!Array.isArray(keys) || keys.length === 0 || keys.length > 20) {
+    throw new Error('Use 1–20 opacity keyframes.');
+  }
+  let previous = -1;
+  for (const key of keys) {
+    if (!Array.isArray(key) || key.length !== 2) throw new Error('Each opacity keyframe must be a [percent, opacity] pair.');
+    const [time, value] = key;
+    if (!Number.isInteger(time) || time <= previous || time >= 100 || !Number.isFinite(value) || value < 0 || value > 1) {
+      throw new Error('Use increasing whole percentages from 0 to 99 and opacity values from 0 to 1.');
+    }
+    previous = time;
+  }
+  return keys;
+}
+
 function readParts(entries, field) {
   if (entries === undefined) return undefined;
   if (!Array.isArray(entries) || !entries.length || entries.length > 32) {
     throw new Error(`The ${field} field needs 1–32 parts.`);
   }
   return entries.map((entry) => {
-    if (typeof entry?.d !== 'string' || entry.d.length > 10000 || !/^\s*[Mm][MmZzLlHhVvCcSsQqTtAa\d.eE,\s+\-]+$/.test(entry.d)) {
+    if (typeof entry?.d !== 'string' || entry.d.length > 10000 || !pathData.test(entry.d)) {
       throw new Error('Every part needs SVG path data in its d field.');
     }
     if (entry.follows !== undefined && typeof entry.follows !== 'boolean') {
       throw new Error('The follows field must be a boolean.');
     }
-    return part(path(entry.d), readPivot(entry.pivot), entry.follows);
+    if (entry.stroke !== undefined && (!Number.isFinite(entry.stroke) || entry.stroke < 0 || entry.stroke > 3)) {
+      throw new Error('A part stroke must be between 0 and 3.');
+    }
+    return {
+      ...part(path(entry.d), readPivot(entry.pivot), entry.follows),
+      d: entry.d,
+      poses: readPoses(entry.poses, entry.d),
+      opacity: readOpacity(entry.opacity),
+      stroke: entry.stroke,
+    };
   });
 }
 
@@ -55,13 +105,16 @@ function readSpec(file) {
   if (typeof spec?.name !== 'string' || !spec.name.trim() || spec.name.length > 80 || /[\x00-\x1f]/.test(spec.name)) {
     throw new Error('The custom icon needs a name of 1–80 characters.');
   }
+  const parts = readParts(spec.parts, 'parts');
+  const filledParts = readParts(spec.filledParts, 'filledParts');
+  const hasPoses = [...(parts ?? []), ...(filledParts ?? [])].some(part => part.poses?.length);
   return {
     id: 'custom-' + createHash('sha256').update(source).digest('hex').slice(0, 12),
     name: spec.name.trim(),
-    motion: spec.motion ?? 'hop',
+    motion: spec.motion ?? (hasPoses ? 'icon' : 'static'),
     pivot: readPivot(spec.pivot),
-    parts: readParts(spec.parts, 'parts'),
-    filledParts: readParts(spec.filledParts, 'filledParts'),
+    parts,
+    filledParts,
   };
 }
 
