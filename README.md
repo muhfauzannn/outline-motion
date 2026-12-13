@@ -4,7 +4,7 @@ Outline Motion generates animated 24 × 24 outline and filled SVG icons for Code
 
 ![A ringing bell in terracotta](bell-ring.gif)
 
-[Download the outline bell](bell-ring.svg) · [Download the filled bell](bell-ring-filled.svg)
+[Download the static bell SVG](bell-static.svg) · [Download the looping outline bell SVG](bell-ring.svg) · [Download the looping filled bell SVG](bell-ring-filled.svg)
 
 ## Use the skill
 
@@ -28,10 +28,11 @@ The skill can apply a preset to one of 12 built-in icons or draw a new icon from
 
 Open [index.html](index.html) in a browser and choose **Both** to compare the two variants. Use **Play on** to select a trigger, then try it in the preview. Each variant can be copied or downloaded as a separate SVG. To compare your own artwork, import an outline SVG with its matching filled SVG. On macOS, run `open index.html` from the repository root. The studio runs locally without a server or build step.
 
-For terminal use, install Node.js 20 or newer. The CLI can create a new SVG on disk or print the markup to stdout.
+For terminal use, install Node.js 20 or newer. The CLI can create a new SVG on disk or print the markup to stdout. Static and animated modes both export vector SVG. The GIF shown above is a README preview.
 
 ```sh
 node skills/outline-motion/scripts/generate.cjs --list
+node skills/outline-motion/scripts/generate.cjs bell --motion static --out my-still-bell.svg
 node skills/outline-motion/scripts/generate.cjs bell --motion ring --out my-bell.svg
 node skills/outline-motion/scripts/generate.cjs bell --motion ring --variant both --trigger hover --out-dir .
 ```

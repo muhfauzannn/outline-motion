@@ -3,7 +3,7 @@
 
 const { createHash } = require('node:crypto');
 const { closeSync, openSync, readFileSync, unlinkSync, writeFileSync } = require('node:fs');
-const { join } = require('node:path');
+const { extname, join } = require('node:path');
 const { parseArgs } = require('node:util');
 const { icons, motions, triggers, part, path, svgFilename, exportSvg } = require('./renderer.js');
 
@@ -22,7 +22,7 @@ Options:
   --variant  outline, filled, or both (default outline)
   --stroke   Outline width in SVG units (default 2)
   --color    Hex color or currentColor (default #c94828)
-  --out      Create one new file (default stdout for a single variant)
+  --out      Create one new .svg file (default stdout for a single variant)
   --out-dir  Write both variants to an existing directory`;
 
 function readPivot(value) {
@@ -141,6 +141,9 @@ function main() {
     return;
   }
   if (outputDirectory !== undefined) throw new Error('Use --out to save a single variant.');
+  if (values.out !== undefined && extname(values.out).toLowerCase() !== '.svg') {
+    throw new Error('--out requires a filename ending in .svg. Use --motion static for a still SVG.');
+  }
   const markup = exportSvg(icon, motion, stroke, values.color, variant, trigger) + '\n';
   if (values.out) writeFileSync(values.out, markup, { flag: 'wx' });
   else process.stdout.write(markup);
