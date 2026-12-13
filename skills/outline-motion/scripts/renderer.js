@@ -139,29 +139,52 @@ const outlineMotion = (function () {
   const number = (value) => Number(value.toFixed(5));
   const geometry = (icon, variant = 'outline') => (variant === 'filled' ? icon.filledParts : icon.parts)
     .map(({ shape }) => shape).join('\n');
-  const svg = (icon, stroke, color, inside, decorative = false, variant = 'outline') => {
-    const access = decorative ? 'aria-hidden="true"' : `role="img" aria-label="${escape(icon.name)}"`;
+  const svg = (icon, stroke, color, inside, decorative = false, variant = 'outline', trigger = 'loop') => {
+    const role = trigger === 'click' ? 'button' : 'img';
+    const interactive = trigger === 'loop' ? '' : ` tabindex="0" data-outline-motion="${trigger}"`;
+    const access = decorative ? 'aria-hidden="true"' : `role="${role}" aria-label="${escape(icon.name)}"${interactive}`;
     const title = decorative ? '' : `  <title>${escape(icon.name)}</title>\n`;
     const paint = variant === 'filled' ? `fill="${color}" fill-rule="evenodd" stroke="none"`
       : `fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round"`;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" ${paint} ${access}>\n${title}${inside}\n</svg>`;
   };
 
-  function svgFilename(icon, preset, variant, labelOutline = false) {
+  function svgFilename(icon, preset, variant, labelOutline = false, trigger = 'loop') {
     const label = icon.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || icon.id;
     const suffix = variant === 'filled' || labelOutline ? `-${variant}` : '';
-    return `${label}-${preset}${suffix}.svg`;
+    const activation = trigger === 'loop' || preset === 'static' ? '' : `-${trigger}`;
+    return `${label}-${preset}${suffix}${activation}.svg`;
   }
 
-  function exportSvg(icon, preset, stroke, color, variant = 'outline') {
+  function bindClick(svg) {
+    if (svg.hasAttribute('data-outline-motion-bound')) return;
+    svg.setAttribute('data-outline-motion-bound', '');
+    function replay() {
+      for (const animation of svg.getAnimations({ subtree: true })) {
+        animation.currentTime = 0;
+        animation.play();
+      }
+    }
+    svg.addEventListener('click', replay);
+    svg.addEventListener('keydown', (event) => {
+      if (!['Enter', ' '].includes(event.key) || event.repeat) return;
+      event.preventDefault();
+      replay();
+    });
+  }
+
+  const triggers = ['loop', 'hover', 'click'];
+
+  function exportSvg(icon, preset, stroke, color, variant = 'outline', trigger = 'loop') {
     const motion = motions[preset];
     const filled = variant === 'filled';
     const parts = filled ? icon.filledParts : icon.parts;
     if (!parts?.length) throw new Error(`This icon needs ${variant} geometry.`);
-    const wrap = (inside) => svg(icon, stroke, color, inside, false, variant);
-    if (!motion.frames) return wrap(geometry(icon, variant));
+    if (!motion.frames) return svg(icon, stroke, color, geometry(icon, variant), false, variant);
+    const wrap = (inside) => svg(icon, stroke, color, inside, false, variant, trigger);
 
-    const prefix = `om-${icon.id}-${preset}${filled ? '-filled' : ''}`;
+    const triggerSuffix = trigger === 'loop' ? '' : `-${trigger}`;
+    const prefix = `om-${icon.id}-${preset}${filled ? '-filled' : ''}${triggerSuffix}`;
     const duration = number(motion.frames / 60);
     const rules = [];
     const names = [];
@@ -172,7 +195,16 @@ const outlineMotion = (function () {
         const timing = ease ? ` animation-timing-function: cubic-bezier(${ease.join(',')});` : '';
         return `      ${number(frame * 100 / motion.frames)}% { ${declarations(value)}${timing} }`;
       });
-      rules.push(`    .${name} { ${base}animation: ${name} ${duration}s linear infinite; }`);
+      if (trigger === 'hover') {
+        const hover = ':where(svg[data-outline-motion="hover"]:hover)';
+        const focus = ':where(svg[data-outline-motion="hover"]:focus-visible)';
+        const declaration = `${base}animation: ${name} ${duration}s linear 1;`;
+        rules.push(`    @media (any-hover: hover) { ${hover} .${name} { ${declaration} } }`);
+        rules.push(`    ${focus} .${name} { ${declaration} }`);
+      } else {
+        const playback = trigger === 'click' ? '1 both paused' : 'infinite';
+        rules.push(`    .${name} { ${base}animation: ${name} ${duration}s linear ${playback}; }`);
+      }
       rules.push(`    @keyframes ${name} {\n${poses.join('\n')}\n    }`);
       return name;
     }
@@ -219,10 +251,17 @@ const outlineMotion = (function () {
       const tracks = motion.root.length || hasDetail ? motion.root : motion.detail;
       body = rig(body, tracks, pivot);
     }
+    if (trigger !== 'loop') {
+      rules.push(`    svg[data-outline-motion="${trigger}"]:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }`);
+    }
+    if (trigger === 'click') rules.push('    svg[data-outline-motion="click"] { cursor: pointer; }');
     const reduced = `    @media (prefers-reduced-motion: reduce) {\n      ${names.map((name) => `.${name}`).join(', ')} { animation: none; stroke-dasharray: none; }\n    }`;
-    return wrap(`  <!-- Motion adapted from fun-isometric by Kelvin Adithya. -->\n  <style>\n${rules.join('\n')}\n${reduced}\n  </style>\n  ${body}`);
+    const script = trigger === 'click'
+      ? `\n  <script>(function () {\n    ${bindClick.toString()}\n    document.querySelectorAll('svg[data-outline-motion="click"]').forEach(bindClick);\n  })();</script>`
+      : '';
+    return wrap(`  <!-- Motion adapted from fun-isometric by Kelvin Adithya. -->\n  <style>\n${rules.join('\n')}\n${reduced}\n  </style>\n  ${body}${script}`);
   }
-  return { icons, motions, part, path, escape, number, geometry, svg, svgFilename, exportSvg };
+  return { icons, motions, triggers, part, path, escape, number, geometry, svg, svgFilename, exportSvg, bindClick };
 })();
 
 if (typeof module === 'object' && module.exports) module.exports = outlineMotion;

@@ -5,7 +5,7 @@ const { createHash } = require('node:crypto');
 const { closeSync, openSync, readFileSync, unlinkSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { parseArgs } = require('node:util');
-const { icons, motions, part, path, svgFilename, exportSvg } = require('./renderer.js');
+const { icons, motions, triggers, part, path, svgFilename, exportSvg } = require('./renderer.js');
 
 const usage = `Outline Motion
 
@@ -18,6 +18,7 @@ Options:
   --list     Show the library and available presets
   --spec     Read a custom icon from JSON
   --motion   Override the icon's default motion
+  --trigger  loop, hover, or click (default loop)
   --variant  outline, filled, or both (default outline)
   --stroke   Outline width in SVG units (default 2)
   --color    Hex color or currentColor (default #c94828)
@@ -90,6 +91,7 @@ function main() {
       list: { type: 'boolean' },
       spec: { type: 'string' },
       motion: { type: 'string' },
+      trigger: { type: 'string', default: 'loop' },
       variant: { type: 'string', default: 'outline' },
       stroke: { type: 'string', default: '2' },
       color: { type: 'string', default: '#c94828' },
@@ -104,6 +106,7 @@ function main() {
   if (values.list) {
     console.log('Icons: ' + icons.map(({ id }) => id).join(', '));
     console.log('Motions: ' + Object.keys(motions).join(', '));
+    console.log('Triggers: ' + triggers.join(', '));
     return;
   }
   if (positionals.length !== (values.spec ? 0 : 1)) {
@@ -122,22 +125,23 @@ function main() {
   if (!/^(?:currentColor|#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}))$/.test(values.color)) {
     throw new Error('Choose #RGB, #RRGGBB, or currentColor.');
   }
-  const { variant, 'out-dir': outputDirectory } = values;
+  const { trigger, variant, 'out-dir': outputDirectory } = values;
+  if (!triggers.includes(trigger)) throw new Error('Choose loop, hover, or click for --trigger.');
   if (!['outline', 'filled', 'both'].includes(variant)) {
     throw new Error('Choose outline, filled, or both for --variant.');
   }
   if (variant === 'both') {
     if (!outputDirectory || values.out !== undefined) throw new Error('Use --out-dir with --variant both.');
     const files = ['outline', 'filled'].map(style => ({
-      file: join(outputDirectory, svgFilename(icon, motion, style, true)),
-      markup: exportSvg(icon, motion, stroke, values.color, style) + '\n',
+      file: join(outputDirectory, svgFilename(icon, motion, style, true, trigger)),
+      markup: exportSvg(icon, motion, stroke, values.color, style, trigger) + '\n',
     }));
     writePair(files);
     for (const { file } of files) console.log(file);
     return;
   }
   if (outputDirectory !== undefined) throw new Error('Use --out to save a single variant.');
-  const markup = exportSvg(icon, motion, stroke, values.color, variant) + '\n';
+  const markup = exportSvg(icon, motion, stroke, values.color, variant, trigger) + '\n';
   if (values.out) writeFileSync(values.out, markup, { flag: 'wx' });
   else process.stdout.write(markup);
 }

@@ -79,12 +79,16 @@
   .stage-icon figure { margin: 0; display: grid; justify-items: center; gap: 5px; }
   .stage-icon figure svg { width: min(29vw, 126px); height: min(29vw, 126px); }
   .transport { display: flex; align-items: center; gap: 10px; padding: 10px 18px 12px; border-bottom: 1px solid var(--line); }
+  .transport[hidden] { display: none; }
+  .preview-hint { margin: 0; padding: 18px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px; }
   .icon-button { display: grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); }
   .icon-button:hover { border-color: var(--muted); }
   .icon-button:disabled, input:disabled { cursor: default; opacity: .5; }
   input[type="range"] { flex: 1; min-width: 0; accent-color: var(--brand); }
   .transport output { flex: none; min-width: 87px; text-align: right; font-variant-numeric: tabular-nums; }
-  .controls { display: grid; grid-template-columns: 1.1fr 1fr .75fr 1fr; gap: 10px; padding: 14px 18px; }
+  .controls { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; padding: 14px 18px; }
+  .controls .field { grid-column: span 2; }
+  .controls .field:nth-last-child(-n+2) { grid-column: span 3; }
   .field { display: grid; gap: 5px; min-width: 0; align-content: start; font-size: 12px; font-weight: 650; }
   select { width: 100%; height: 36px; border: 1px solid var(--line); border-radius: 7px; padding: 0 6px; background: var(--panel); font-size: 13px; }
   .color { display: flex; align-items: center; gap: 5px; height: 36px; padding: 0 6px; border: 1px solid var(--line); border-radius: 7px; min-width: 0; }
@@ -123,7 +127,8 @@
     .stage { min-height: 190px; }
   }
   @media (max-width: 420px) {
-    .controls { grid-template-columns: 1fr 1fr; }
+    .controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .controls .field, .controls .field:nth-last-child(-n+2) { grid-column: auto; }
   }
 </style>
 </head>
@@ -160,14 +165,16 @@
         <div class="stage-icon" id="preview"></div>
         <span class="meta stage-size">24 × 24</span>
       </div>
-      <div class="transport">
+      <div class="transport" id="transport">
         <button class="icon-button" id="play" type="button" aria-label="Pause motion"></button>
         <button class="icon-button" id="replay" type="button" aria-label="Replay motion"><span data-glyph="replay"></span></button>
         <input type="range" id="timeline" aria-label="Preview time" min="0" max="3" step=".01" value="0">
         <output class="meta" id="time" aria-hidden="true"></output>
       </div>
+      <p class="preview-hint" id="preview-hint" hidden></p>
       <div class="controls">
         <label class="field">Motion<select id="motion"></select></label>
+        <label class="field">Play on<select id="trigger"><option value="loop">Loop</option><option value="hover">Hover or focus</option><option value="click">Click or tap</option></select></label>
         <label class="field">Variant<select id="variant"><option value="outline">Outline</option><option value="filled">Filled</option><option value="both">Both</option></select></label>
         <label class="field">Stroke<select id="stroke"><option value="1">1 px</option><option value="1.5">1.5 px</option><option value="2" selected>2 px</option><option value="2.5">2.5 px</option></select></label>
         <label class="field">Color<span class="color"><input id="color" type="color" value="#c94828"><span class="meta" id="hex">#c94828</span></span></label>
@@ -178,7 +185,7 @@
     </section>
   </div>
   <footer class="credits">
-    <span>SVG with embedded CSS · No runtime dependency</span>
+    <span>Self-contained SVG · No external dependencies</span>
     <span><a href="https://lucide.dev/contribute/icons/design-principles">Lucide design conventions</a> · <a href="https://skills.klvn.dev/fun-isometric">Motion from fun-isometric</a></span>
   </footer>
 </main>
@@ -217,12 +224,13 @@
     element.outerHTML = glyph(element.dataset.glyph);
   });
 
-  const { icons, motions, part, escape, number, geometry, svg, svgFilename, exportSvg } = outlineMotion;
+  const { icons, motions, triggers, part, escape, number, geometry, svg, svgFilename, exportSvg, bindClick } = outlineMotion;
 
   const $ = (id) => document.getElementById(id);
   const preview = $('preview');
   const timeline = $('timeline');
   const motionSelect = $('motion');
+  const triggerSelect = $('trigger');
   const variantSelect = $('variant');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const query = new URLSearchParams(location.search);
@@ -292,6 +300,8 @@
 
   function renderPreview({ autoplay = playing, time = Number(timeline.value) } = {}) {
     const preset = motionSelect.value;
+    triggerSelect.disabled = preset === 'static';
+    const trigger = triggerSelect.disabled ? 'loop' : triggerSelect.value;
     const stroke = $('stroke').value;
     const color = $('color').value;
     const hasFilled = Boolean(selected.filledParts);
@@ -306,13 +316,23 @@
     assets = (compare ? ['outline', 'filled'] : [variant]).map(style => ({
       variant: style,
       label: style === 'outline' ? 'Outline' : 'Filled',
-      markup: exportSvg(selected, preset, stroke, color, style),
-      filename: svgFilename(selected, preset, style, compare),
+      markup: exportSvg(selected, preset, stroke, color, style, trigger),
+      filename: svgFilename(selected, preset, style, compare, trigger),
     }));
     preview.innerHTML = assets.map(({ label, markup }) => compare
       ? `<figure>${markup}<figcaption class="meta">${label}</figcaption></figure>`
       : markup).join('');
-    animations = [...preview.querySelectorAll('svg')].flatMap(icon => icon.getAnimations({ subtree: true }));
+    const previewIcons = [...preview.querySelectorAll('svg')];
+    if (trigger === 'click') previewIcons.forEach(bindClick);
+    animations = trigger === 'loop' ? previewIcons.flatMap(icon => icon.getAnimations({ subtree: true })) : [];
+    $('transport').hidden = trigger !== 'loop';
+    const hint = $('preview-hint');
+    hint.hidden = trigger === 'loop';
+    if (!hint.hidden) {
+      hint.textContent = reducedMotion.matches ? 'Reduced motion is on.' : trigger === 'hover'
+        ? 'Hover over the icon or focus it with Tab.'
+        : 'Click the icon or focus it and press Enter or Space.';
+    }
     if (variant !== renderedVariant) {
       renderActions();
       renderedVariant = variant;
@@ -393,6 +413,8 @@
   motionSelect.innerHTML = Object.entries(motions).map(([id, { label }]) => `<option value="${id}">${label}</option>`).join('');
   const requestedMotion = query.get('motion');
   motionSelect.value = Object.hasOwn(motions, requestedMotion) ? requestedMotion : selected.motion;
+  const requestedTrigger = query.get('trigger');
+  if (triggers.includes(requestedTrigger)) triggerSelect.value = requestedTrigger;
   const requestedVariant = query.get('variant');
   if (['outline', 'filled', 'both'].includes(requestedVariant)) variantSelect.value = requestedVariant;
   $('search').addEventListener('input', refreshLibrary);
@@ -401,6 +423,7 @@
     if (button) selectIcon(icons.find(({ id }) => id === button.dataset.icon));
   });
   motionSelect.addEventListener('change', () => renderPreview({ autoplay: true, time: 0 }));
+  triggerSelect.addEventListener('change', () => renderPreview({ autoplay: true, time: 0 }));
   variantSelect.addEventListener('change', () => renderPreview());
   $('stroke').addEventListener('change', () => renderPreview());
   $('color').addEventListener('input', () => renderPreview());
